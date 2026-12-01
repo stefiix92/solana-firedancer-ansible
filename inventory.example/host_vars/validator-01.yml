@@ -1,0 +1,23 @@
+---
+# Settings that differ between hosts. Every other setting has its default in the roles'
+# defaults/main.yml.
+
+# Data disks to format (ext4, only when blank) and mount. Use /dev/disk/by-id paths, nvmeXn1
+# names can reorder across reboots. A disk that has a partition table is refused.
+configuration_disks:
+  - device: /dev/disk/by-id/nvme-<model>_<serial>
+    mount: /mnt/accounts
+  - device: /dev/disk/by-id/nvme-<model>_<serial>
+    mount: /mnt/firedancer
+
+# A provider's apt mirror and the key it signs with, if the host should use one. Cherry Servers:
+# configuration_apt_mirror: http://repo.cherryservers.com/ubuntu/
+# configuration_apt_keyring: /usr/share/keyrings/cherryservers-signing-public.asc
+
+# Tile CPUs for nohz_full and rcu_nocbs. Empty for the first deploy; then set the list Firedancer
+# suggests: sudo firedancer configure check nohz-full --config /etc/firedancer/config.toml
+configuration_tile_cpus: ""
+
+# Public keys, never keypairs. An empty vote account runs a non-voting node.
+firedancer_vote_account: ""
+firedancer_identity_pubkey: ""

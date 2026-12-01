@@ -1,0 +1,13 @@
+---
+- name: Deploy Solana Firedancer validator
+  hosts: validators
+  become: true
+  roles:
+    - role: configuration
+      tags: configuration
+    - role: firedancer_build
+      tags: build
+    - role: firedancer
+      tags: firedancer
+    - role: monitoring
+      tags: monitoring

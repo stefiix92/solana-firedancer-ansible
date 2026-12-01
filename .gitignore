@@ -1,0 +1,13 @@
+# Validator keys and the Telegram token never go into git. Example: .secrets.example/
+.secrets/
+*keypair*.json
+
+# Hosts, disks and keys of a real deployment. Examples: inventory.example/ and
+# scripts/coordinator.env.example
+inventory/
+scripts/coordinator.env
+
+# Coordinator state: maintenance flags
+.state/
+
+.DS_Store
