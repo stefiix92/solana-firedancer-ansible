@@ -1,0 +1,58 @@
+---
+# deps.sh in this release only checks for build-essential.
+- name: Install build dependencies
+  ansible.builtin.apt:
+    name:
+      - build-essential
+      - git
+
+- name: Create binary directory
+  ansible.builtin.file:
+    path: "{{ firedancer_build_binary | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Look for the Firedancer {{ firedancer_build_version }} binary
+  ansible.builtin.stat:
+    path: "{{ firedancer_build_binary }}"
+  register: firedancer_build_installed
+
+- name: Check out Firedancer {{ firedancer_build_version }}
+  ansible.builtin.git:
+    repo: "{{ firedancer_build_repo }}"
+    dest: "{{ firedancer_build_src_dir }}"
+    version: "{{ firedancer_build_version }}"
+
+# Make logs to a file you can tail; on failure its last
+# 50 lines end up in the task result.
+- name: Build Firedancer {{ firedancer_build_version }} (follow with `sudo tail -f {{ firedancer_build_log }}`)
+  ansible.builtin.shell:
+    cmd: >-
+      make -j{{ ansible_facts.processor_nproc }} firedancer > {{ firedancer_build_log }} 2>&1
+      || { tail -n 50 {{ firedancer_build_log }}; exit 1; }
+    chdir: "{{ firedancer_build_src_dir }}"
+  async: 3600
+  poll: 30
+  when: not firedancer_build_installed.stat.exists
+
+- name: Install Firedancer {{ firedancer_build_version }}
+  ansible.builtin.command:
+    cmd: install -m 0755 build/firedancer {{ firedancer_build_binary }}
+    chdir: "{{ firedancer_build_src_dir }}"
+  when: not firedancer_build_installed.stat.exists
+
+- name: Point {{ firedancer_build_link }} at {{ firedancer_build_version }}
+  ansible.builtin.file:
+    src: "{{ firedancer_build_binary }}"
+    dest: "{{ firedancer_build_link }}"
+    state: link
+    force: true
+  register: firedancer_build_link_result
+
+# Ansible never restarts a running validator, see the firedancer role's handler.
+- name: Report version switch
+  ansible.builtin.debug:
+    msg: >-
+      Active Firedancer version is now {{ firedancer_build_version }}. A running validator keeps
+      the old binary until `systemctl restart firedancer` in a maintenance window.
+  when: firedancer_build_link_result is changed

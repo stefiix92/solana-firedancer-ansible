@@ -1,0 +1,6 @@
+---
+firedancer_build_src_dir: /opt/firedancer/src
+firedancer_build_binary: /opt/firedancer/bin/firedancer-{{ firedancer_build_version }}
+firedancer_build_log: /var/log/firedancer-build.log
+# The interface to the firedancer role: it only knows this path, never the version.
+firedancer_build_link: /usr/local/bin/firedancer

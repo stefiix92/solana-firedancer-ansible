@@ -1,0 +1,5 @@
+---
+# Release tag to build from source (Firedancer ships no binaries). A new version is built next to
+# the old one; the running validator keeps the old binary until it is restarted.
+firedancer_build_version: v26.11.1
+firedancer_build_repo: https://github.com/firedancer-io/firedancer.git
