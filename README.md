@@ -23,7 +23,6 @@ Testnet is the default; mainnet is one variable away.
 - [How it works](#how-it-works)
 - [Failover](#failover)
 - [Mainnet](#mainnet)
-- [Limitations](#limitations)
 
 ## Requirements
 
@@ -233,11 +232,9 @@ updates with the OS. Prometheus scrapes Firedancer and node_exporter every 15 s 
 of data.
 
 The alert rules live in `roles/monitoring/files/alerts/`, one file per area, and are merged into
-one file on the node. Each rule's comment says what it means, whether a failover helps, and the
-measured baseline behind its threshold; see
-[the alerts README](roles/monitoring/files/alerts/README.md).
-Alerts that a catching-up node raises anyway are inhibited while it catches up. Critical alerts
-repeat every hour, warnings every 4 hours.
+one file on the node. A rule's comment says what it means and, where one was measured, the
+baseline behind its threshold. Alerts that a catching-up node raises anyway are inhibited while
+it catches up. Critical alerts repeat every hour, warnings every 4 hours.
 
 The Telegram receiver is written on the node's first run and left alone after that, so a run with
 another `telegram.env` can't redirect the alerts. To replace it, run once with
@@ -260,7 +257,7 @@ The playbook already sets up the nodes for it:
 - `boot_to_standby`: every start comes up under a junk key, so a restarted node never signs
   alongside the node that holds the identity
 - the failover port, 8010/tcp, open to the nodes in `firedancer_failover_peers`
-- alerts to Telegram, each saying whether a failover would fix its cause
+- alerts to Telegram; the consensus and connectivity ones say whether a failover would help
 
 ## Mainnet
 

@@ -22,4 +22,4 @@ machine can't redirect the alerts. `telegram.env` is only needed for that first 
 `monitoring_telegram_overwrite=true`. The bot token goes to `/etc/prometheus/telegram-bot-token`
 (root:prometheus, 0640) and never into `alertmanager.yml`.
 
-See `files/alerts/README.md` for the alert conventions.
+See `files/alerts/README.md` for how the rule files are merged and checked.
