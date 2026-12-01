@@ -1,0 +1,6 @@
+# Managed by Ansible. Merged from roles/monitoring/files/alerts/, edit the rules there.
+groups:
+{% for part in query('ansible.builtin.fileglob', 'alerts/*.yml') | sort %}
+
+{{ lookup('ansible.builtin.file', part) | regex_replace('^groups:\n', '', multiline=True) }}
+{% endfor %}

@@ -1,0 +1,39 @@
+groups:
+  - name: turbine_repair
+    rules:
+      # No new shreds, so blocks can't be replayed. Failover: yes, if the standby still gets shreds.
+      - alert: FiredancerTurbineStalled
+        expr: diag_turbine_state == 2
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} is not receiving new shreds"
+
+      # Most block data arrives through repair instead of turbine: a poor position in the turbine
+      # tree or packet loss. Slower and more bandwidth, not yet an outage.
+      - alert: FiredancerRepairOutpacingTurbine
+        expr: diag_turbine_state == 3
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} gets more block data from repair than from turbine"
+
+      # Shreds arrive for slots that never complete. Measured gap: 1 slot.
+      - alert: FiredancerShredBacklog
+        expr: rotor_highest_received_slot - rotor_highest_delivered_slot > 32
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} has {{ $value }} slots with shreds that are not complete"
+
+      # A leader sent two different versions of a block (duplicate block). If that leader is us
+      # after a failover, both nodes ran the identity.
+      - alert: FiredancerEquivocationSeen
+        expr: increase(shred_processed_total{shred_process_result="equivocated"}[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} saw {{ $value }} equivocated shreds in 10 minutes"

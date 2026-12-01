@@ -1,0 +1,35 @@
+groups:
+  - name: lifecycle
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} cannot be scraped"
+          description: "For job firedancer this means the validator is down. Failover: yes."
+
+      # Every start boots as a standby on a junk key (boot_to_standby). Resolves once caught up,
+      # i.e. ready for the identity. While firing, it inhibits the alerts a catching-up node raises
+      # anyway (alertmanager-routing.yml).
+      - alert: FiredancerCatchingUp
+        expr: replay_is_caught_up == 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Firedancer on {{ $labels.instance }} restarted and is catching up, under a junk identity"
+          description: >-
+            When this resolves, give it the identity back if it should vote:
+            scripts/failover.sh takeover <host> (or promote, if another node runs it).
+
+      # Not inhibited, so a node stuck catching up still pages. Measured catch-up: 9 minutes.
+      # Usually a snapshot download that keeps failing.
+      - alert: FiredancerCatchupSlow
+        expr: replay_is_caught_up == 0
+        for: 1h
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} has not caught up for an hour"
+          description: "Check the snapshot download: snapct_load_state and snapct_load_retried_total."

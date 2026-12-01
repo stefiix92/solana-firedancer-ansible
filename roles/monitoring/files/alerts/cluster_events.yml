@@ -1,0 +1,22 @@
+groups:
+  - name: cluster_events
+    rules:
+      # 4 means done or disabled. Anything else for 10 minutes is a cluster restart waiting for 80%
+      # of the stake to come online.
+      - alert: FiredancerWaitingForSupermajority
+        expr: gossip_wait_for_supermajority_state != 4
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} waits for supermajority: a cluster restart is in progress"
+
+      # The shred version changes with a hard fork, i.e. a coordinated cluster restart. Zeros are
+      # ignored: with expected_shred_version unset, every start reports 0 until an entrypoint
+      # answers, which made a plain restart count as two changes.
+      - alert: FiredancerShredVersionChanged
+        expr: changes((ipecho_shred_version > 0)[1h:1m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "The shred version on {{ $labels.instance }} changed: hard fork or cluster restart"

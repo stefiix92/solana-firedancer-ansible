@@ -1,0 +1,19 @@
+---
+monitoring_scrape_interval: 15s
+
+# Local history only. In production a central monitoring host keeps the long-term data.
+monitoring_retention_time: 15d
+monitoring_retention_size: 10GB
+
+# Telegram bot token and chat ID, on the controller, in a git-ignored KEY=value file that shell
+# scripts can source too. Read only on a node's first run (see tasks/main.yml):
+#   TELEGRAM_BOT_TOKEN=123456789:AA...
+#   TELEGRAM_CHAT_ID=-1001234567890
+monitoring_telegram_env: "{{ playbook_dir }}/.secrets/telegram.env"
+# The ini lookup in "properties" mode reads KEY=value lines. Empty if the key is missing.
+monitoring_telegram_bot_token: "{{ lookup('ansible.builtin.ini', 'TELEGRAM_BOT_TOKEN', type='properties', file=monitoring_telegram_env) }}"
+monitoring_telegram_chat_id: "{{ lookup('ansible.builtin.ini', 'TELEGRAM_CHAT_ID', type='properties', file=monitoring_telegram_env) }}"
+
+# The receiver is written on a node's first run and kept after that. Set true for one run to
+# replace it from the telegram.env above: -e monitoring_telegram_overwrite=true
+monitoring_telegram_overwrite: false

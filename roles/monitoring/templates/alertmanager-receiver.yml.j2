@@ -1,0 +1,8 @@
+# Written by Ansible on the first run, from the operator's .secrets/telegram.env. Later runs
+# keep it, unless run with -e monitoring_telegram_overwrite=true and a new telegram.env.
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /etc/prometheus/telegram-bot-token
+        chat_id: {{ monitoring_telegram_chat_id }}
+        send_resolved: true

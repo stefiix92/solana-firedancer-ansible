@@ -1,0 +1,21 @@
+groups:
+  - name: network
+    rules:
+      # Share of the cluster's stake this node sees in gossip. Below half means a network partition.
+      # Measured: 98.7%. Failover: yes, if the standby is not cut off too.
+      - alert: FiredancerGossipPartition
+        expr: gossip_crds_peer_stake_lamports / on(instance) replay_cluster_active_stake_lamports < 0.5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} sees only {{ $value | humanizePercentage }} of the cluster's stake in gossip"
+
+      # The AF_XDP receive ring is full and the kernel drops packets, so the net tiles fall behind.
+      - alert: FiredancerXdpRxDrops
+        expr: sum by (instance) (rate(net_xdp_rx_ring_full_dropped_total[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The kernel drops {{ $value | humanize }} packets/s for {{ $labels.instance }}: XDP receive ring full"

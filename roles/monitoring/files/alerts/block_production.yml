@@ -1,0 +1,26 @@
+groups:
+  - name: block_production
+    rules:
+      # A leader window given up means skipped blocks: lost rewards and a
+      # gap in the chain. Both tiles count windows they gave up. Skips in the first 30 minutes after
+      # a start are expected while catching up. metric_boot_time is in nanoseconds.
+      - alert: FiredancerLeaderWindowSkipped
+        expr: >-
+          (sum by (instance) (increase(replay_leader_window_superseded_total[30m]))
+            + sum by (instance) (increase(votor_leader_window_superseded_total[30m])) > 0)
+          unless on(instance) (time() - metric_boot_time / 1e9 < 1800)
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} gave up {{ $value }} leader windows in the last 30 minutes"
+
+      # The TPU's QUIC connection or handshake table is full: clients' transactions are refused, so
+      # our blocks carry fewer of them. A flood, or a table sized too small. Measured: all free.
+      - alert: FiredancerTpuConnectionsFull
+        expr: >-
+          sum by (instance) (increase(quic_conn_no_slot_rejected_total[10m]))
+            + sum by (instance) (increase(quic_handshake_pool_full_rejected_total[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} refused {{ $value }} TPU connections in 10 minutes"

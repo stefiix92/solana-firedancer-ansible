@@ -1,0 +1,131 @@
+---
+# The alert receiver belongs to the node's operator, not to whoever runs the playbook. The first
+# run writes it from .secrets/telegram.env and later runs leave it alone, so someone else's
+# telegram.env can't redirect this node's alerts. monitoring_telegram_overwrite=true rewrites it.
+- name: Check for this node's alert receiver
+  ansible.builtin.stat:
+    path: /etc/prometheus/alertmanager.d/20-receiver.yml
+  register: monitoring_receiver
+
+# Fail early with a readable message; the token task below is no_log.
+- name: Check the Telegram settings before writing the receiver
+  ansible.builtin.assert:
+    that:
+      - monitoring_telegram_env is file
+      - monitoring_telegram_bot_token | length > 0
+      - monitoring_telegram_chat_id | length > 0
+    fail_msg: >-
+      Writing the alert receiver needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID
+      in {{ monitoring_telegram_env }}
+    quiet: true
+  when: monitoring_telegram_overwrite | bool or not monitoring_receiver.stat.exists
+
+# Ubuntu's packages, so security updates come with the OS. Recommends would only add collector
+# timers we don't use.
+- name: Install Prometheus, Alertmanager and node_exporter
+  ansible.builtin.apt:
+    name:
+      - prometheus
+      - prometheus-alertmanager
+      - prometheus-node-exporter
+    install_recommends: false
+
+# The packages listen on all interfaces by default. Bind to localhost and reach the UIs through
+# SSH tunnels (Prometheus :9090, Alertmanager :9093).
+- name: Set Prometheus flags
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus
+    content: |
+      # Managed by Ansible
+      ARGS="--web.listen-address=127.0.0.1:9090 --storage.tsdb.retention.time={{ monitoring_retention_time }} --storage.tsdb.retention.size={{ monitoring_retention_size }}"
+    mode: "0644"
+  notify: Restart prometheus
+
+# An empty cluster address disables HA gossip on :9094. There is only one instance.
+- name: Set Alertmanager flags
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-alertmanager
+    content: |
+      # Managed by Ansible
+      ARGS="--web.listen-address=127.0.0.1:9093 --cluster.listen-address="
+    mode: "0644"
+  notify: Restart alertmanager
+
+- name: Set node_exporter flags
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    content: |
+      # Managed by Ansible
+      ARGS="--web.listen-address=127.0.0.1:9100"
+    mode: "0644"
+  notify: Restart node_exporter
+
+# Before the config, because promtool check config also loads the rule files.
+- name: Install alert rules
+  ansible.builtin.template:
+    src: alerts.yml.j2
+    dest: /etc/prometheus/alerts.yml
+    mode: "0644"
+    validate: promtool check rules %s
+  notify: Reload prometheus
+
+- name: Write Prometheus config
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/prometheus.yml
+    mode: "0644"
+    validate: promtool check config %s
+  notify: Reload prometheus
+
+- name: Create the Alertmanager config parts directory
+  ansible.builtin.file:
+    path: /etc/prometheus/alertmanager.d
+    state: directory
+    mode: "0755"
+
+# Read through bot_token_file, which keeps the token out of alertmanager.yml.
+- name: Install Telegram bot token
+  ansible.builtin.copy:
+    dest: /etc/prometheus/telegram-bot-token
+    content: "{{ monitoring_telegram_bot_token }}"
+    owner: root
+    group: prometheus
+    mode: "0640"
+  no_log: true
+  when: monitoring_telegram_overwrite | bool or not monitoring_receiver.stat.exists
+  notify: Reload alertmanager
+
+# Written after the token, since this file's existence marks the receiver as set up.
+- name: Install Telegram receiver
+  ansible.builtin.template:
+    src: alertmanager-receiver.yml.j2
+    dest: /etc/prometheus/alertmanager.d/20-receiver.yml
+    mode: "0600"
+  when: monitoring_telegram_overwrite | bool or not monitoring_receiver.stat.exists
+
+- name: Install alert routing
+  ansible.builtin.copy:
+    src: alertmanager-routing.yml
+    dest: /etc/prometheus/alertmanager.d/10-routing.yml
+    mode: "0644"
+
+# alertmanager.yml is the parts above, concatenated in name order. assemble has no check mode.
+- name: Write Alertmanager config
+  ansible.builtin.assemble:
+    src: /etc/prometheus/alertmanager.d
+    dest: /etc/prometheus/alertmanager.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+    validate: amtool check-config %s
+  notify: Reload alertmanager
+
+- name: Enable and start monitoring services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - prometheus
+    - prometheus-alertmanager
+    - prometheus-node-exporter

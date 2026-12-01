@@ -1,0 +1,79 @@
+groups:
+  - name: host
+    rules:
+      # ext4 covers the OS disk and both data disks (accounts, snapshots and shreds).
+      - alert: HostDiskSpaceLow
+        expr: node_filesystem_avail_bytes{fstype="ext4"} / node_filesystem_size_bytes{fstype="ext4"} < 0.15
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} has {{ $value | humanizePercentage }} free"
+
+      # MemTotal includes the huge pages Firedancer reserves (about 80 GiB), MemAvailable does not.
+      - alert: HostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} has {{ $value | humanizePercentage }} memory available"
+
+      - alert: HostOomKill
+        expr: increase(diag_oom_killed_total[15m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "The kernel OOM killer ran on {{ $labels.instance }}"
+
+      # Corrected ECC errors are the early warning of a failing DIMM; uncorrected ones can crash the
+      # host. Both read 0 if the firmware handles errors instead of the kernel (EDAC).
+      - alert: HostMemoryEccUncorrected
+        expr: increase(diag_memory_ecc_uncorrected_total[1h]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Uncorrected memory errors on {{ $labels.instance }}: plan a failover and a DIMM replacement"
+
+      - alert: HostMemoryEccCorrected
+        expr: increase(diag_memory_ecc_corrected_total[24h]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} corrected memory errors on {{ $labels.instance }} in 24 hours"
+
+      # Busy-polling tiles keep every core loaded, so the package runs warm. Measured: 77 °C.
+      - alert: HostCpuHot
+        expr: diag_cpu_package_millicelsius / 1000 > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU on {{ $labels.instance }} is at {{ $value }} °C"
+
+      # Measured: 34 °C.
+      - alert: HostNvmeHot
+        expr: diag_nvme_millicelsius / 1000 > 70
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NVMe on {{ $labels.instance }} is at {{ $value }} °C"
+
+      # Share of time every task waited on disk (PSI "full"). The accounts database is latency
+      # sensitive. High while a snapshot loads, which the catch-up inhibit covers.
+      - alert: HostIoStall
+        expr: rate(diag_io_pressure_full_duration_nanos_total[5m]) / 1e9 > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "All tasks on {{ $labels.instance }} wait on disk {{ $value | humanizePercentage }} of the time"
+
+      - alert: HostClockNotSynchronised
+        expr: node_timex_sync_status == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The clock on {{ $labels.instance }} is not synchronised"

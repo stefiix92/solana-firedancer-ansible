@@ -1,0 +1,20 @@
+groups:
+  - name: capacity
+    rules:
+      # The account index holds every account version, up to [accounts] max_accounts (200M on
+      # testnet, 1.3B on mainnet). Raising it needs a restart, so warn early. Measured: 46%.
+      - alert: FiredancerAccountIndexFilling
+        expr: accdb_account_used / accdb_account_capacity > 0.85
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The account index on {{ $labels.instance }} is {{ $value | humanizePercentage }} full: raise [accounts] max_accounts"
+
+      - alert: FiredancerAccountIndexFull
+        expr: accdb_account_used / accdb_account_capacity > 0.95
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The account index on {{ $labels.instance }} is {{ $value | humanizePercentage }} full"

@@ -1,0 +1,61 @@
+groups:
+  - name: consensus
+    rules:
+      # The node runs the staked identity, but its votes stopped landing. Failover: yes.
+      - alert: FiredancerDelinquent
+        expr: diag_vote_state == 2
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} is delinquent: its votes are not landing"
+
+      # The vote account, not the node, fails the admission ticket filter. Failover: no.
+      - alert: FiredancerVoteAccountInadmissible
+        expr: replay_is_vote_account_inadmissible == 1
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The vote account seen by {{ $labels.instance }} is not admitted"
+          description: >-
+            It needs to be V4 with a BLS key and hold enough for the admission ticket. Newly staked
+            accounts are only admitted at the next epoch boundary.
+
+      # No finalization certificate for 2 minutes: either this node is cut off, or the whole cluster
+      # stopped finalizing. Check the cluster (explorer, other validators) before failing over.
+      - alert: FiredancerNoFinalization
+        expr: changes(votor_highest_final_cert_slot[2m]) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} has seen no finalized slot for 3 minutes"
+          description: "Node isolated, or cluster halted. Failover only helps in the first case."
+
+      # Unstaked means no rank, no votes, no leader slots. Fires when delegations ended or have not
+      # activated yet. Failover: no.
+      - alert: FiredancerNoActiveStake
+        expr: replay_active_stake_lamports == 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The vote account seen by {{ $labels.instance }} has no active stake"
+
+      # Some validator in the cluster cast conflicting votes. Right after one of our own failovers,
+      # check that no second node runs our identity.
+      - alert: FiredancerSlashableVotesSeen
+        expr: increase(votor_vote_rx_total{vote_rx_result="slashable"}[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} received {{ $value }} slashable votes in 10 minutes"
+
+      # Alpenglow votes travel over QUIC. A full connection table refuses other validators' votes.
+      - alert: FiredancerVoteConnectionsFull
+        expr: increase(votor_server_conn_no_slot_rejected_total[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} refused {{ $value }} vote connections: connection table full"

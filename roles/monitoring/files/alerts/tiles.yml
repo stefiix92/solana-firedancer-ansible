@@ -1,0 +1,56 @@
+groups:
+  - name: tiles
+    rules:
+      # A running tile stopped heartbeating, so it hangs and stalls the pipeline behind it. Compared
+      # with the scrape timestamp, so the scrape interval doesn't add to the age. Boot-only tiles
+      # (genesis, snapshot loading) exit after startup (tile_state 2) and are left out.
+      - alert: FiredancerTileHung
+        expr: (timestamp(tile_heartbeat_time) - tile_heartbeat_time / 1e9 > 10) and tile_state == 1
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Tile {{ $labels.kind }}:{{ $labels.kind_id }} on {{ $labels.instance }} has not heartbeated for {{ $value | humanizeDuration }}"
+
+      # A running tile waits for a slow consumer. Exited boot tiles keep their last value (genesi
+      # stays at 1). snaprd is left out because snapmk returns its credits only during the disk
+      # read, so it shows backpressure from one full snapshot to the next. Measured: none otherwise.
+      - alert: FiredancerTileBackpressured
+        expr: tile_is_backpressured{kind!="snaprd"} == 1 and tile_state == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tile {{ $labels.kind }}:{{ $labels.kind_id }} on {{ $labels.instance }} is backpressured"
+
+      # A tile reads its input too slowly and fragments are lost. Measured: 0.
+      - alert: FiredancerLinkOverrun
+        expr: >-
+          sum by (instance, kind) (rate(link_frag_polling_overrun_total[5m]))
+            + sum by (instance, kind) (rate(link_frag_reading_overrun_total[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tile {{ $labels.kind }} on {{ $labels.instance }} loses input fragments (link overrun)"
+
+      # Pinned tiles own their CPU; frequent involuntary switches mean something else runs there
+      # (cpuset partition missing). Floating tiles such as gui are left out. Measured: at most 2/s.
+      - alert: FiredancerTileCpuContention
+        expr: rate(tile_context_switch_involuntary_total{kind=~"net|quic|verify|dedup|resolv|pack|execle|shred|replay|execrp|votor|rotor|sign"}[5m]) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tile {{ $labels.kind }}:{{ $labels.kind_id }} on {{ $labels.instance }} is preempted {{ $value | humanize }} times/s"
+
+      # Device interrupts on tile CPUs mean IRQ affinity was undone, for example by irqbalance.
+      # rserve is left out because it writes the shred store, and the kernel pins each CPU's NVMe
+      # completion interrupt to that CPU. Measured: 233/s on rserve, at most 0.3/s on the rest.
+      - alert: FiredancerIrqsOnTileCpus
+        expr: sum by (instance, kind) (rate(tile_device_irq_total{kind!="rserve"}[5m])) > 10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} device IRQs/s land on the {{ $labels.kind }} tile CPUs of {{ $labels.instance }}"

@@ -1,0 +1,25 @@
+# Managed by Ansible
+global:
+  scrape_interval: {{ monitoring_scrape_interval }}
+  evaluation_interval: {{ monitoring_scrape_interval }}
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [127.0.0.1:9093]
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+# instance is set to the inventory name, so alerts say "validator-01" rather than "127.0.0.1:7999".
+scrape_configs:
+  # Firedancer's [tiles.metric] endpoint, default 127.0.0.1:7999. About 9,500 series per scrape.
+  - job_name: firedancer
+    static_configs:
+      - targets: [127.0.0.1:7999]
+        labels: {instance: {{ inventory_hostname }}}
+
+  - job_name: node
+    static_configs:
+      - targets: [127.0.0.1:9100]
+        labels: {instance: {{ inventory_hostname }}}

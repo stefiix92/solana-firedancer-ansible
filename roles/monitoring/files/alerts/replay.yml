@@ -1,0 +1,30 @@
+groups:
+  - name: replay
+    rules:
+      # On the holder, delinquency follows. On a standby, it can't take over.
+      - alert: FiredancerReplayBehind
+        expr: diag_replay_state == 2
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Replay on {{ $labels.instance }} is behind the cluster"
+
+      # The cluster keeps finalizing, but our replay stopped rooting: a node problem. Failover: yes.
+      - alert: FiredancerRootStalled
+        expr: changes(replay_root_slot[2m]) == 0 and on(instance) changes(votor_highest_final_cert_slot[2m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} stopped rooting while the cluster still finalizes"
+
+      # One bank per unrooted slot, capped by [runtime] max_live_slots. A full pool stops replay.
+      # Measured: 3 of 2048.
+      - alert: FiredancerBankPoolFilling
+        expr: replay_bank_used / replay_bank_capacity > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} holds {{ $value | humanizePercentage }} of its bank pool: slots are not rooting"

@@ -1,0 +1,18 @@
+# Managed by Ansible, rewritten on every run. Assembled with the node's own 20-receiver.yml into
+# alertmanager.yml.
+route:
+  receiver: telegram
+  group_by: [alertname, instance]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      repeat_interval: 1h
+
+# Expected while a restarted node loads its snapshot and catches up.
+inhibit_rules:
+  - source_matchers: [alertname="FiredancerCatchingUp"]
+    target_matchers:
+      - alertname=~"FiredancerReplayBehind|FiredancerRootStalled|FiredancerNoFinalization|FiredancerTurbineStalled|FiredancerRepairOutpacingTurbine|FiredancerShredBacklog|FiredancerTileHung|FiredancerTileBackpressured|FiredancerLinkOverrun|FiredancerXdpRxDrops|FiredancerBankPoolFilling|FiredancerTileCpuContention|HostIoStall"
+    equal: [instance]
