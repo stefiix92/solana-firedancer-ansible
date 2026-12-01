@@ -1,0 +1,13 @@
+# Managed by Ansible
+{{ firedancer_log_dir }}/*.log {
+    su {{ firedancer_user }} {{ firedancer_user }}
+    daily
+    maxsize 1G
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    # Firedancer has no reopen signal and keeps the file open.
+    copytruncate
+}

@@ -1,0 +1,8 @@
+---
+# Shows at login whether this node runs the staked identity, so nobody restarts the voting node by
+# accident.
+- name: Install the login banner
+  ansible.builtin.template:
+    src: motd.sh.j2
+    dest: /etc/update-motd.d/01-firedancer
+    mode: "0755"

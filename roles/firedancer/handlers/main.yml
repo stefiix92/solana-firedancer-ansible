@@ -1,0 +1,8 @@
+---
+# Ansible never restarts a running validator: the holder would miss votes and come back as a
+# standby on a junk key. Restart in a maintenance window, or after moving the identity away.
+- name: Report pending Firedancer restart
+  ansible.builtin.debug:
+    msg: Firedancer config or unit changed. Run `systemctl restart firedancer` in a maintenance window to apply it.
+  # A Firedancer started by this run already uses the new files.
+  when: firedancer_service is not changed

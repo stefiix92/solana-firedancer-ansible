@@ -1,0 +1,27 @@
+---
+- name: Create Firedancer group
+  ansible.builtin.group:
+    name: "{{ firedancer_user }}"
+    system: true
+
+- name: Create Firedancer user
+  ansible.builtin.user:
+    name: "{{ firedancer_user }}"
+    group: "{{ firedancer_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ firedancer_state_dir }}"
+    create_home: false
+
+- name: Create Firedancer data directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ firedancer_user }}"
+    group: "{{ firedancer_user }}"
+    mode: "0750"
+  loop:
+    - "{{ firedancer_accounts_dir }}"
+    - "{{ firedancer_base_dir }}"
+    - "{{ firedancer_state_dir }}"
+    - "{{ firedancer_log_dir }}"

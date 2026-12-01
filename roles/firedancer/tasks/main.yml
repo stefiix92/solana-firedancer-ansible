@@ -1,0 +1,21 @@
+---
+- name: Check the cluster name
+  ansible.builtin.assert:
+    that: firedancer_cluster in firedancer_clusters
+    fail_msg: "firedancer_cluster must be one of: {{ firedancer_clusters | list | join(', ') }}"
+    quiet: true
+
+- name: User and directories
+  ansible.builtin.import_tasks: user.yml
+
+- name: Configuration
+  ansible.builtin.import_tasks: config.yml
+
+- name: Firewall
+  ansible.builtin.import_tasks: firewall.yml
+
+- name: Service
+  ansible.builtin.import_tasks: service.yml
+
+- name: Login banner
+  ansible.builtin.import_tasks: motd.yml

@@ -1,0 +1,67 @@
+#!/bin/bash
+# Managed by Ansible. Login banner showing whether this node runs the staked identity. pam_motd runs
+# it as root on every login, so each call is time-limited and Firedancer may well be down.
+
+host="{{ inventory_hostname }}"
+staked="{{ firedancer_identity_pubkey }}"
+
+orange=$'\e[38;5;208m' bold=$'\e[1m' dim=$'\e[2m' reset=$'\e[0m'
+red=$'\e[1;97;41m' green=$'\e[1;30;42m' yellow=$'\e[1;30;43m'
+
+# Same as scripts/lib.sh; values from Firedancer's src/disco/metrics/metrics.xml.
+vote_name() {
+  case $1 in 0) echo disabled ;; 1) echo not_started ;; 2) echo delinquent ;; 3) echo voting ;;
+             4) echo inadmissible ;; *) echo "no metric" ;; esac
+}
+replay_name() {
+  case $1 in 0) echo disabled ;; 1) echo not_started ;; 2) echo behind ;; 3) echo running ;; *) echo "no metric" ;; esac
+}
+turbine_name() {
+  case $1 in 0) echo disabled ;; 1) echo not_started ;; 2) echo stalled ;; 3) echo repair_outpacing ;;
+             4) echo running ;; *) echo "no metric" ;; esac
+}
+
+# "26.11.1 (<commit>)" -> "26.11.1"
+version=$({{ firedancer_binary }} --version 2>/dev/null)
+version=${version%% *}
+current=$(timeout 3 {{ firedancer_binary }} get-identity --config {{ firedancer_config }} 2>/dev/null)
+metrics=$(curl -sf --max-time 1 http://127.0.0.1:7999/metrics |
+  grep -E '^(diag_vote_state|diag_replay_state|diag_turbine_state|metric_boot_time)[ {]')
+gauge() { awk -v m="$1" '$1 == m || index($1, m "{") == 1 { print $2; exit }' <<<"$metrics"; }
+
+info=("${bold}F I R E D A N C E R${reset}   $host" "{{ firedancer_cluster }} · ${version:-not installed}")
+if [[ -n $current ]]; then
+  boot=$(gauge metric_boot_time)
+  up=$(($(date +%s) - ${boot:-0} / 1000000000))
+  info+=(""
+    "identity  $current"
+    "vote $(vote_name "$(gauge diag_vote_state)") · replay $(replay_name "$(gauge diag_replay_state)") · turbine $(turbine_name "$(gauge diag_turbine_state)")"
+    "up $((up / 3600)) h $((up % 3600 / 60)) min")
+fi
+
+art=(
+  '        )'
+  '       ( \   )'
+  '      ) ) ( ('
+  '     ( (   ) )'
+  '      \ \_/ /'
+  '       \___/'
+)
+echo
+for i in "${!art[@]}"; do
+  printf '%s%-18s%s %s\n' "$orange" "${art[i]}" "$reset" "${info[i]:-}"
+done
+echo
+
+if [[ -z $current ]]; then
+  echo "${yellow} DOWN ${reset} Firedancer does not answer (systemd: $(systemctl is-active firedancer)). It starts as a standby, on a junk key."
+elif [[ -z $staked ]]; then
+  echo "${dim}Set firedancer_identity_pubkey in the inventory to tell the staked identity from a junk key.${reset}"
+elif [[ $current == "$staked" ]]; then
+  echo "${red} ACTIVE ${reset} This node runs the staked identity. Do not restart it: fail over first,"
+  echo "         from the coordinator: scripts/maintenance.sh start $host"
+else
+  echo "${green} STANDBY ${reset} Junk key: safe to restart. The staked identity runs elsewhere, or nowhere."
+fi
+echo "${dim}Keyless: the staked key lives on the coordinator and only passes through ssh stdin.${reset}"
+echo

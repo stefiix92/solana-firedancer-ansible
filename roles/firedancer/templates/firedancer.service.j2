@@ -1,0 +1,19 @@
+# Managed by Ansible
+[Unit]
+Description=Firedancer Solana validator
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor={{ firedancer_accounts_dir }} {{ firedancer_base_dir }}
+
+[Service]
+# Starts as root to set up XDP and huge pages, then drops to "{{ firedancer_user }}" inside its sandbox.
+# The configure stages (huge pages, sysctl, bond, ethtool, IRQs, cpuset) do not survive a reboot.
+# init only changes what is not configured yet, so running it before every start is safe and also
+# re-applies anything changed since the last start.
+ExecStartPre={{ firedancer_binary }} configure init all --config {{ firedancer_config }}
+ExecStart={{ firedancer_binary }} run --config {{ firedancer_config }}
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+---
+- name: Allow Firedancer ip echo
+  community.general.ufw:
+    rule: allow
+    port: "8001"
+    proto: tcp
+    comment: firedancer ip echo
+
+- name: Allow failover peers
+  community.general.ufw:
+    rule: allow
+    port: "8010"
+    proto: tcp
+    from_ip: "{{ item }}"
+    comment: firedancer failover
+  loop: "{{ firedancer_failover_peers }}"

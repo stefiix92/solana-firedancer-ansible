@@ -1,0 +1,26 @@
+---
+- name: Create config directory
+  ansible.builtin.file:
+    path: "{{ firedancer_config | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Write Firedancer config
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: "{{ firedancer_config }}"
+    mode: "0644"
+  notify: Report pending Firedancer restart
+
+- name: Create junk identity
+  ansible.builtin.command:
+    cmd: >-
+      {{ firedancer_binary }} keys new {{ firedancer_state_dir }}/junk-identity.json
+      --config {{ firedancer_config }}
+    creates: "{{ firedancer_state_dir }}/junk-identity.json"
+
+- name: Rotate Firedancer logs
+  ansible.builtin.template:
+    src: logrotate.j2
+    dest: /etc/logrotate.d/firedancer
+    mode: "0644"

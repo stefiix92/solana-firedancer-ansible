@@ -1,0 +1,36 @@
+---
+# testnet or mainnet. Cluster parameters live in vars/main.yml.
+firedancer_cluster: testnet
+
+# Vote account public key. No keypair ever lives on the node. Empty runs a non-voting node.
+firedancer_vote_account: ""
+
+# Staked identity public key. Only the login banner uses it, to flag the node that votes.
+firedancer_identity_pubkey: ""
+
+# Unprivileged user Firedancer switches to after its privileged setup.
+firedancer_user: firedancer
+
+firedancer_interface: "{{ ansible_facts.default_ipv4.interface }}"
+
+# Web dashboard. Firedancer advises against exposing it to the internet; reach it over SSH:
+#   ssh -L 8080:127.0.0.1:80 <user>@<host>, then open http://localhost:8080
+firedancer_gui_listen_address: 127.0.0.1
+firedancer_gui_listen_port: 80
+
+# Write local snapshots, so a restart loads from disk instead of downloading a full snapshot
+# (8.5 GB on testnet). The first one is written up to 100000 blocks (~11 h) after catching up.
+# Off by default since Firedancer 26.11 marks the feature unsupported and possibly destabilizing.
+firedancer_snapshot_production: false
+
+# IPs of the other Firedancer nodes, allowed on the failover port (8010/tcp) for `failover
+# promote`. Dropping an IP from the list keeps its rule; remove it with
+# `ufw delete allow from <ip> to any port 8010 proto tcp`.
+firedancer_failover_peers: []
+
+# accounts.db alone on one disk; snapshots, shredb, genesis and spill files on the other.
+firedancer_accounts_dir: /mnt/accounts
+firedancer_base_dir: /mnt/firedancer
+# Vote history and the junk identity on the OS disk, so they survive a data disk replacement.
+firedancer_state_dir: /var/lib/firedancer
+firedancer_log_dir: /var/log/firedancer

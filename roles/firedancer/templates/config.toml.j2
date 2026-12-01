@@ -1,0 +1,51 @@
+# Managed by Ansible. Overrides Firedancer's built-in default.toml.
+{% set cluster = firedancer_clusters[firedancer_cluster] %}
+user = "{{ firedancer_user }}"
+
+[paths]
+    base = "{{ firedancer_base_dir }}"
+    accounts = "{{ firedancer_accounts_dir }}/accounts.db"
+    vote_history = "{{ firedancer_state_dir }}"
+    # Required, but with boot_to_standby the node boots on a fresh in-memory key instead. The
+    # staked identity arrives over stdin (scripts/failover.sh) and never touches this disk.
+    identity_key = "{{ firedancer_state_dir }}/junk-identity.json"
+    vote_account = "{{ firedancer_vote_account }}"
+
+[log]
+    path = "{{ firedancer_log_dir }}/firedancer.log"
+
+[gossip]
+    entrypoints = {{ cluster.entrypoints | to_json }}
+
+[consensus]
+    expected_genesis_hash = "{{ cluster.genesis_hash }}"
+
+[accounts]
+    max_accounts = {{ cluster.max_accounts }}
+
+[snapshots]
+    [snapshots.sources]
+        servers = {{ cluster.snapshot_servers | to_json }}
+        [snapshots.sources.gossip]
+            allow_any = false
+            allow_list = {{ cluster.known_validators | to_json }}
+
+[layout]
+    shred_tile_count = {{ cluster.shred_tile_count }}
+    enable_snapshot_production = {{ firedancer_snapshot_production | bool | lower }}
+
+[net]
+    interface = "{{ firedancer_interface }}"
+    # "auto" may pick iavf on i40e NICs with SR-IOV and IOMMU enabled, which creates VFs and
+    # rewrites NIC filters on the link that also carries SSH. The XDP sub-options stay "auto".
+    provider = "xdp"
+
+[tiles.gui]
+    enabled = true
+    gui_listen_address = "{{ firedancer_gui_listen_address }}"
+    gui_listen_port = {{ firedancer_gui_listen_port }}
+
+[failover]
+    # Every start (crash, reboot, upgrade) comes up on a junk key, so a restarted node never votes
+    # alongside the one holding the staked identity.
+    boot_to_standby = true
