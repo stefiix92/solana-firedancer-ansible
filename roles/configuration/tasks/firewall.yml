@@ -1,0 +1,27 @@
+---
+# Baseline only, the firedancer role opens its own ports. ufw rules only cover kernel sockets;
+# Firedancer's XDP traffic never reaches netfilter.
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+
+- name: Allow SSH
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    comment: ssh
+
+- name: Deny incoming traffic by default
+  community.general.ufw:
+    default: deny
+    direction: incoming
+
+- name: Allow outgoing traffic by default
+  community.general.ufw:
+    default: allow
+    direction: outgoing
+
+- name: Enable ufw
+  community.general.ufw:
+    state: enabled

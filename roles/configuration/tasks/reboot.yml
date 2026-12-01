@@ -1,0 +1,23 @@
+---
+# Reboots for package updates (/var/run/reboot-required) and for boot parameters the running
+# kernel was not booted with.
+- name: Check whether a package asks for a reboot
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: configuration_reboot_required
+
+- name: Reboot
+  ansible.builtin.reboot:
+    reboot_timeout: 900
+  when:
+    - configuration_upgrade
+    - configuration_reboot_required.stat.exists or configuration_boot_params_pending | bool
+
+- name: Report a pending reboot
+  ansible.builtin.debug:
+    msg: >-
+      Reboot required but not allowed. Re-run with -e configuration_upgrade=true in a maintenance
+      window, after moving the identity off this node (scripts/maintenance.sh start {{ inventory_hostname }}).
+  when:
+    - not configuration_upgrade
+    - configuration_reboot_required.stat.exists or configuration_boot_params_pending | bool

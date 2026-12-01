@@ -1,0 +1,48 @@
+---
+- name: Enable tuned
+  ansible.builtin.systemd_service:
+    name: tuned
+    enabled: true
+    state: started
+
+- name: Read active tuned profile
+  ansible.builtin.command: tuned-adm active
+  register: configuration_tuned_active
+  changed_when: false
+  check_mode: false
+
+- name: Apply tuned profile
+  ansible.builtin.command: tuned-adm profile {{ configuration_tuned_profile }}
+  when: "configuration_tuned_active.stdout.split(': ')[-1] | trim != configuration_tuned_profile"
+  changed_when: true
+
+# Firedancer's irq-affinity stage moves device IRQs off the tile CPUs. irqbalance moves them back,
+# and the CPU ban Firedancer sets over its socket does not survive an irqbalance restart.
+- name: Remove irqbalance
+  ansible.builtin.apt:
+    name: irqbalance
+    state: absent
+
+# Stops the scheduler tick (~1000 interrupts/s per CPU) and RCU callbacks on the tile CPUs.
+# Applies at the next boot, see reboot.yml. 99-firedancer sorts after provider drop-ins such as
+# 99-cherry.cfg, which reset GRUB_CMDLINE_LINUX_DEFAULT.
+- name: Set boot parameters for the tile CPUs
+  ansible.builtin.copy:
+    dest: /etc/default/grub.d/99-firedancer.cfg
+    content: |
+      # Managed by Ansible
+      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT nohz_full={{ configuration_tile_cpus }} rcu_nocbs={{ configuration_tile_cpus }}"
+    mode: "0644"
+  when: configuration_tile_cpus | length > 0
+  register: configuration_boot_params_set
+
+- name: Remove boot parameters for the tile CPUs
+  ansible.builtin.file:
+    path: /etc/default/grub.d/99-firedancer.cfg
+    state: absent
+  when: configuration_tile_cpus | length == 0
+  register: configuration_boot_params_removed
+
+- name: Write the boot loader config
+  ansible.builtin.command: update-grub
+  when: configuration_boot_params_set is changed or configuration_boot_params_removed is changed

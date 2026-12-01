@@ -1,0 +1,16 @@
+---
+# sshd uses the first value it reads and reads sshd_config.d/ in name order, so 00- wins over
+# provider files like 01-cherry.conf. Port forwarding stays on for the GUI and Prometheus tunnels.
+- name: Allow only key logins, and no root login
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    content: |
+      # Managed by Ansible
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      X11Forwarding no
+      MaxAuthTries 3
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd

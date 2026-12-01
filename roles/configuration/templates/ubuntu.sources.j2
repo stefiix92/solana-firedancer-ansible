@@ -1,0 +1,7 @@
+# Managed by Ansible
+{% set release = ansible_facts.distribution_release %}
+Types: deb
+URIs: {{ configuration_apt_mirror }}
+Suites: {{ release }} {{ release }}-updates {{ release }}-security {{ release }}-backports
+Components: main restricted universe multiverse
+Signed-By: {{ configuration_apt_keyring }}

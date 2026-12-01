@@ -1,0 +1,7 @@
+---
+# True until the running kernel has the tile CPU boot parameters. ansible_facts.cmdline is
+# /proc/cmdline parsed into a dict.
+configuration_boot_params_pending: >-
+  {{ configuration_tile_cpus | length > 0 and
+     (ansible_facts.cmdline.nohz_full | default('') != configuration_tile_cpus or
+      ansible_facts.cmdline.rcu_nocbs | default('') != configuration_tile_cpus) }}

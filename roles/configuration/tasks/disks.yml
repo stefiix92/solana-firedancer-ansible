@@ -1,0 +1,41 @@
+---
+# The filesystem module skips devices that already have a filesystem, but would format a disk
+# that only has a partition table.
+- name: Refuse to touch data disks that carry a partition table
+  ansible.builtin.command: lsblk --nodeps --noheadings --output PTTYPE {{ item.device }}
+  loop: "{{ configuration_disks }}"
+  register: configuration_disk_pttype
+  changed_when: false
+  check_mode: false
+  failed_when: configuration_disk_pttype.rc != 0 or configuration_disk_pttype.stdout | trim | length > 0
+
+- name: Create ext4 on blank data disks
+  community.general.filesystem:
+    dev: "{{ item.device }}"
+    fstype: ext4
+    # No root reserve on a data-only disk.
+    opts: -m 0
+  loop: "{{ configuration_disks }}"
+
+- name: Read filesystem UUIDs
+  ansible.builtin.command: blkid --match-tag UUID --output value {{ item.device }}
+  loop: "{{ configuration_disks }}"
+  register: configuration_disk_uuid
+  changed_when: false
+  check_mode: false
+  # In check mode the filesystem was not created, so there is no UUID yet.
+  failed_when: configuration_disk_uuid.rc != 0 and not ansible_check_mode
+
+# nofail keeps a dead data disk from dropping the host into emergency mode, without SSH. The
+# firedancer unit has RequiresMountsFor, so it won't start on an empty mount point.
+- name: Mount data disks by UUID
+  ansible.posix.mount:
+    path: "{{ item.item.mount }}"
+    src: UUID={{ item.stdout }}
+    fstype: ext4
+    opts: defaults,noatime,nofail
+    state: mounted
+  loop: "{{ configuration_disk_uuid.results }}"
+  loop_control:
+    label: "{{ item.item.mount }}"
+  when: item.stdout | length > 0

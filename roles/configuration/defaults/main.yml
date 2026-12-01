@@ -1,0 +1,30 @@
+---
+# Full apt upgrade, and the reboot that packages or boot parameters below may need. Off by
+# default because a reboot is downtime. Enable it for the first deploy and for maintenance, after
+# moving the identity away (scripts/maintenance.sh start <host>, or pause on a single node).
+configuration_upgrade: false
+
+configuration_apt_mirror: http://archive.ubuntu.com/ubuntu/
+# Key that signs the mirror's Release files. Provider mirrors often re-sign the archive, so change
+# it together with the mirror.
+configuration_apt_keyring: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+# XDP in driver mode wants a recent kernel. HWE tracks newer releases than the stock 6.8.
+configuration_kernel_package: linux-generic-hwe-24.04
+
+# Sets the performance CPU governor and limits deep C-states.
+configuration_tuned_profile: latency-performance
+
+# CPUs Firedancer pins tiles to (cpulist, e.g. 1-23,25-26), booted with nohz_full and rcu_nocbs.
+# Take the list from `firedancer configure check nohz-full` and recheck after a layout or cluster
+# change. Extra CPUs are harmless. Empty sets no boot parameters.
+configuration_tile_cpus: ""
+
+# Key-only SSH, no root login. Off by default, for hosts whose sshd is managed by someone else.
+configuration_ssh_hardening: false
+
+# Data disks to format (ext4, only when blank) and mount.
+# Use /dev/disk/by-id paths, nvmeXn1 names can reorder across reboots.
+configuration_disks: []
+#  - device: /dev/disk/by-id/nvme-<model>_<serial>
+#    mount: /mnt/accounts

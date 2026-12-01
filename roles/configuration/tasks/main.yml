@@ -1,0 +1,23 @@
+---
+- name: Packages and updates
+  ansible.builtin.import_tasks: packages.yml
+
+- name: CPU tuning
+  ansible.builtin.import_tasks: cpu.yml
+
+- name: Swap
+  ansible.builtin.import_tasks: swap.yml
+
+- name: Data disks
+  ansible.builtin.import_tasks: disks.yml
+
+- name: Firewall
+  ansible.builtin.import_tasks: firewall.yml
+
+- name: SSH hardening
+  ansible.builtin.import_tasks: ssh.yml
+  when: configuration_ssh_hardening
+
+# Keep last, so one reboot covers every change above that needs it.
+- name: Reboot
+  ansible.builtin.import_tasks: reboot.yml

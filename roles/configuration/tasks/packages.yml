@@ -1,0 +1,55 @@
+---
+- name: Configure apt sources with a pinned signing key
+  ansible.builtin.template:
+    src: ubuntu.sources.j2
+    dest: /etc/apt/sources.list.d/ubuntu.sources
+    mode: "0644"
+  register: configuration_apt_sources
+
+# cache_valid_time below would skip the refresh for up to an hour, and a bad mirror or key
+# would only fail on a later run.
+- name: Refresh apt cache when sources change
+  ansible.builtin.apt:
+    update_cache: true
+  when: configuration_apt_sources is changed
+
+- name: Remove installer leftover that apt warns about
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/ubuntu.sources.curtin.old
+    state: absent
+
+- name: Install kernel and tuning packages
+  ansible.builtin.apt:
+    name:
+      - "{{ configuration_kernel_package }}"
+      - tuned
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Keep unattended security updates, never reboot automatically
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/51validator-unattended-upgrades
+    content: |
+      // Managed by Ansible. Reboots happen only in planned maintenance.
+      Unattended-Upgrade::Automatic-Reboot "false";
+    mode: "0644"
+
+- name: Create needrestart config directory
+  ansible.builtin.file:
+    path: /etc/needrestart/conf.d
+    state: directory
+    mode: "0755"
+
+- name: Never let needrestart restart the validator after library upgrades
+  ansible.builtin.copy:
+    dest: /etc/needrestart/conf.d/50-validator.conf
+    content: |
+      # Managed by Ansible. Firedancer is restarted by hand: a restart drops the staked identity.
+      $nrconf{override_rc}{qr(^firedancer)} = 0;
+    mode: "0644"
+    validate: perl -c %s
+
+- name: Upgrade all packages
+  ansible.builtin.apt:
+    upgrade: dist
+  when: configuration_upgrade
