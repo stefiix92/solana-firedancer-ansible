@@ -1,6 +1,6 @@
 # configuration
 
-Prepares an Ubuntu 24.04 host for Firedancer. Tag: `configuration`.
+Prepares an Ubuntu host for Firedancer. Tag: `configuration`.
 
 - apt sources with a pinned signing key; HWE kernel and tuned; unattended security updates
   without automatic reboots; needrestart never restarts Firedancer
@@ -18,7 +18,7 @@ Prepares an Ubuntu 24.04 host for Firedancer. Tag: `configuration`.
 | `configuration_upgrade`        | `false`                                          | full upgrade and reboot allowed |
 | `configuration_apt_mirror`     | `http://archive.ubuntu.com/ubuntu/`              | apt mirror |
 | `configuration_apt_keyring`    | `/usr/share/keyrings/ubuntu-archive-keyring.gpg` | key that signs the mirror |
-| `configuration_kernel_package` | `linux-generic-hwe-24.04`                        | kernel package |
+| `configuration_kernel_package` | `linux-generic-hwe-<release>`                    | kernel package; `linux-generic` on non-LTS releases |
 | `configuration_tuned_profile`  | `latency-performance`                            | tuned profile |
 | `configuration_tile_cpus`      | `""`                                             | cpulist for `nohz_full` and `rcu_nocbs`; empty sets none |
 | `configuration_ssh_hardening`  | `false`                                          | key-only SSH, no root login |

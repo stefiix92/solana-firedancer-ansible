@@ -20,8 +20,8 @@ groups:
         annotations:
           summary: "Firedancer on {{ $labels.instance }} restarted and is catching up, under a junk identity"
           description: >-
-            When this resolves, give it the identity back if it should vote:
-            scripts/failover.sh takeover <host> (or promote, if another node runs it).
+            When this resolves, load the identity if this node should vote:
+            firedancer failover takeover (or promote, if another node runs it).
 
       # Not inhibited, so a node stuck catching up still pages. Measured catch-up: 9 minutes.
       # Usually a snapshot download that keeps failing.

@@ -2,12 +2,7 @@
 .secrets/
 *keypair*.json
 
-# Hosts, disks and keys of a real deployment. Examples: inventory.example/ and
-# scripts/coordinator.env.example
+# Hosts, disks and keys of a real deployment. Example: inventory.example/
 inventory/
-scripts/coordinator.env
-
-# Coordinator state: maintenance flags
-.state/
 
 .DS_Store

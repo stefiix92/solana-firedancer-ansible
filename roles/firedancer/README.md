@@ -5,8 +5,8 @@ firedancer_build.
 
 - system user `firedancer` and the data, state and log directories
 - `/etc/firedancer/config.toml` with the cluster's values from `vars/main.yml`
-- a throwaway `identity_key` file, which the config requires; with `boot_to_standby` Firedancer
-  boots on a fresh in-memory key instead
+- `junk-identity.json`, an unstaked key for `[paths.identity_key]`, which a live cluster requires;
+  with `boot_to_standby` Firedancer boots under a new in-memory key instead
 - systemd unit: `firedancer configure init all` before every start, then `firedancer run`
 - logrotate, ufw rules for IP echo (8001/tcp) and failover peers (8010/tcp), login banner
 
@@ -26,7 +26,7 @@ only prints a reminder; it applies at the next restart.
 | `firedancer_failover_peers`      | `[]`                        | IPs allowed on 8010/tcp for `failover promote` |
 | `firedancer_accounts_dir`        | `/mnt/accounts`             | `accounts.db` |
 | `firedancer_base_dir`            | `/mnt/firedancer`           | snapshots, shred store, genesis |
-| `firedancer_state_dir`           | `/var/lib/firedancer`       | vote history, throwaway key |
+| `firedancer_state_dir`           | `/var/lib/firedancer`       | vote history, `junk-identity.json` |
 | `firedancer_log_dir`             | `/var/log/firedancer`       | logs |
 
 The cluster's entrypoints, genesis hash, snapshot sources and known validators live in

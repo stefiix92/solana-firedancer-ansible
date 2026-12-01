@@ -7,7 +7,7 @@ user = "{{ firedancer_user }}"
     accounts = "{{ firedancer_accounts_dir }}/accounts.db"
     vote_history = "{{ firedancer_state_dir }}"
     # Required, but with boot_to_standby the node boots on a fresh in-memory key instead. The
-    # staked identity arrives over stdin (scripts/failover.sh) and never touches this disk.
+    # staked identity arrives over stdin (`firedancer failover`) and never touches this disk.
     identity_key = "{{ firedancer_state_dir }}/junk-identity.json"
     vote_account = "{{ firedancer_vote_account }}"
 

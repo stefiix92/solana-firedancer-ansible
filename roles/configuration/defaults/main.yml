@@ -1,7 +1,7 @@
 ---
 # Full apt upgrade, and the reboot that packages or boot parameters below may need. Off by
 # default because a reboot is downtime. Enable it for the first deploy and for maintenance, after
-# moving the identity away (scripts/maintenance.sh start <host>, or pause on a single node).
+# moving the identity away.
 configuration_upgrade: false
 
 configuration_apt_mirror: http://archive.ubuntu.com/ubuntu/
@@ -9,8 +9,9 @@ configuration_apt_mirror: http://archive.ubuntu.com/ubuntu/
 # it together with the mirror.
 configuration_apt_keyring: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 
-# XDP in driver mode wants a recent kernel. HWE tracks newer releases than the stock 6.8.
-configuration_kernel_package: linux-generic-hwe-24.04
+# XDP in driver mode wants a recent kernel. HWE tracks newer releases than the LTS release's
+# stock kernel. Non-LTS releases have no HWE package: set linux-generic there.
+configuration_kernel_package: linux-generic-hwe-{{ ansible_facts.distribution_version }}
 
 # Sets the performance CPU governor and limits deep C-states.
 configuration_tuned_profile: latency-performance

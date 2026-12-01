@@ -17,7 +17,7 @@
   ansible.builtin.debug:
     msg: >-
       Reboot required but not allowed. Re-run with -e configuration_upgrade=true in a maintenance
-      window, after moving the identity off this node (scripts/maintenance.sh start {{ inventory_hostname }}).
+      window, after moving the identity off this node.
   when:
     - not configuration_upgrade
     - configuration_reboot_required.stat.exists or configuration_boot_params_pending | bool

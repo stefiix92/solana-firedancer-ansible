@@ -8,7 +8,7 @@ staked="{{ firedancer_identity_pubkey }}"
 orange=$'\e[38;5;208m' bold=$'\e[1m' dim=$'\e[2m' reset=$'\e[0m'
 red=$'\e[1;97;41m' green=$'\e[1;30;42m' yellow=$'\e[1;30;43m'
 
-# Same as scripts/lib.sh; values from Firedancer's src/disco/metrics/metrics.xml.
+# Values from Firedancer's src/disco/metrics/metrics.xml.
 vote_name() {
   case $1 in 0) echo disabled ;; 1) echo not_started ;; 2) echo delinquent ;; 3) echo voting ;;
              4) echo inadmissible ;; *) echo "no metric" ;; esac
@@ -58,8 +58,8 @@ if [[ -z $current ]]; then
 elif [[ -z $staked ]]; then
   echo "${dim}Set firedancer_identity_pubkey in the inventory to tell the staked identity from a junk key.${reset}"
 elif [[ $current == "$staked" ]]; then
-  echo "${red} ACTIVE ${reset} This node runs the staked identity. Do not restart it: fail over first,"
-  echo "         from the coordinator: scripts/maintenance.sh start $host"
+  echo "${red} ACTIVE ${reset} This node runs the staked identity. Move it to another node before"
+  echo "         restarting Firedancer or rebooting."
 else
   echo "${green} STANDBY ${reset} Junk key: safe to restart. The staked identity runs elsewhere, or nowhere."
 fi
